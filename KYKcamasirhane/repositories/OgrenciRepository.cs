@@ -1,7 +1,6 @@
 ﻿using System.Collections.Generic;
 using MySql.Data.MySqlClient;
 using KYKcamasirhane.Models;
-using System.Collections.Generic;
 using KYKcamasirhane.Properties;
 
 namespace KYKcamasirhane.Repositories
