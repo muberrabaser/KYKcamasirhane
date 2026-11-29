@@ -104,7 +104,9 @@
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="repositories\DbBaglanti.cs" />
+    <Compile Include="repositories\MakineRepository.cs" />
     <Compile Include="repositories\OgrenciRepository.cs" />
+    <Compile Include="repositories\RandevuRepository.cs" />
     <EmbeddedResource Include="forms\Form1.resx">
       <DependentUpon>Form1.cs</DependentUpon>
     </EmbeddedResource>
