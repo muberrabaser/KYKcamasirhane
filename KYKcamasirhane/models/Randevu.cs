@@ -1,5 +1,5 @@
 ﻿using System;
-namespace Kykcamasirhane.Models
+namespace KYKcamasirhane.Models
 {
     public class Randevu
     {

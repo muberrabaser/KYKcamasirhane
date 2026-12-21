@@ -37,7 +37,7 @@ namespace KYKcamasirhane.Repositories
             using (var baglanti = DbBaglanti.BaglantiGetir())
             {
                 baglanti.Open();
-                string sorgu = "INSERT INTO Makineler(MakineAdi.Durum) VALUES(@ad,@durum)";
+                string sorgu = "INSERT INTO Makineler(MakineAdi, Durum) VALUES(@ad, @durum)";
                 using (var komut = new MySqlCommand(sorgu, baglanti))
                 {
                     komut.Parameters.AddWithValue("@ad", makine.MakineAdi);
@@ -56,7 +56,7 @@ namespace KYKcamasirhane.Repositories
                 {
                     komut.Parameters.AddWithValue("@ad", makine.MakineAdi);
                     komut.Parameters.AddWithValue("@durum", makine.Durum);
-                    komut.Parameters.AddWithValue("@İd", makine.Id);
+                    komut.Parameters.AddWithValue("@Id", makine.Id);
                     komut.ExecuteNonQuery();
                 }
             }

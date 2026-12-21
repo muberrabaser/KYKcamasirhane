@@ -1,5 +1,5 @@
 ﻿using System;
-using Kykcamasirhane.Models;
+using KYKcamasirhane.Models;
 
 namespace KYKcamasirhane.Validators
 {
