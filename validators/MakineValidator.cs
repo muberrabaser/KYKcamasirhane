@@ -1,5 +1,4 @@
-﻿using System;
-using KYKcamasirhane.Models;
+﻿using KYKcamasirhane.Models;
 
 namespace KYKcamasirhane.Validators
 {
@@ -12,6 +11,12 @@ namespace KYKcamasirhane.Validators
 
             if (string.IsNullOrWhiteSpace(makine.Durum))
                 return "Makine durumu seçilmelidir.";
+
+            if (makine.Tur != "Yıkama" && makine.Tur != "Kurutma")
+                return "Makine türü yalnızca 'Yıkama' veya 'Kurutma' olabilir.";
+
+            if (makine.DesteklenenProgramIdListesi().Count == 0)
+                return "Lütfen makinenin desteklediği en az bir program seçin.";
 
             return string.Empty;
         }

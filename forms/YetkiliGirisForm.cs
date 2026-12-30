@@ -15,6 +15,7 @@ namespace KYKcamasirhane
 
         private void YetkiliGirisForm_Load(object sender, EventArgs e)
         {
+            lblSifreBilgi.Text = $"Varsayılan Yetkili Şifresi: {YetkiliSifre}";
             txtSifre.Focus();
         }
 

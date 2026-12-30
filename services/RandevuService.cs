@@ -29,6 +29,13 @@ namespace KYKcamasirhane.Services
             if (randevu.ProgramId <= 0)
                 return "Lütfen geçerli bir program seçin.";
 
+            var makine = _makineRepository.IdIleGetir(randevu.MakineId);
+            if (makine == null)
+                return "Seçilen makine bulunamadı.";
+
+            if (!makine.ProgramDestekleniyorMu(randevu.ProgramId))
+                return "Seçilen program bu makine tarafından desteklenmiyor.";
+
             var program = _programRepository.IdIleGetir(randevu.ProgramId);
             if (program == null)
                 return "Seçilen program bulunamadı.";
@@ -61,6 +68,13 @@ namespace KYKcamasirhane.Services
 
             if (randevu.ProgramId <= 0)
                 return "Lütfen geçerli bir program seçin.";
+
+            var makine = _makineRepository.IdIleGetir(randevu.MakineId);
+            if (makine == null)
+                return "Seçilen makine bulunamadı.";
+
+            if (!makine.ProgramDestekleniyorMu(randevu.ProgramId))
+                return "Seçilen program bu makine tarafından desteklenmiyor.";
 
             var program = _programRepository.IdIleGetir(randevu.ProgramId);
             if (program == null)

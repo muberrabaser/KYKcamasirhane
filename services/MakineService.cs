@@ -21,6 +21,11 @@ namespace KYKcamasirhane.services
             return _repository.TureGoreGetir(tur);
         }
 
+        public Makine IdIleGetir(int id)
+        {
+            return _repository.IdIleGetir(id);
+        }
+
         public bool MakineDoluMu(int makineId, DateTime baslangic, DateTime bitis, int haricRandevuId = 0)
         {
             return _repository.MakineDoluMu(makineId, baslangic, bitis, haricRandevuId);
@@ -34,7 +39,9 @@ namespace KYKcamasirhane.services
         public string Ekle(Makine makine)
         {
             if (string.IsNullOrWhiteSpace(makine.Tur))
-                makine.Tur = "Camasir";
+                makine.Tur = "Yıkama";
+
+            makine.ProgramIdleri = Makine.ProgramIdleriNormalizeEt(makine.DesteklenenProgramIdListesi());
 
             string hata = _validator.Dogrula(makine);
             if (!string.IsNullOrEmpty(hata))
@@ -47,7 +54,9 @@ namespace KYKcamasirhane.services
         public string Guncelle(Makine makine)
         {
             if (string.IsNullOrWhiteSpace(makine.Tur))
-                makine.Tur = "Camasir";
+                makine.Tur = "Yıkama";
+
+            makine.ProgramIdleri = Makine.ProgramIdleriNormalizeEt(makine.DesteklenenProgramIdListesi());
 
             string hata = _validator.Dogrula(makine);
             if (!string.IsNullOrEmpty(hata))

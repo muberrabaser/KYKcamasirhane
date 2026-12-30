@@ -20,6 +20,15 @@ namespace KYKcamasirhane.Services
             return _programRepo.TureGoreGetir(tur);
         }
 
+        public List<ProgramTuru> MakineIcinProgramlariGetir(Makine makine)
+        {
+            if (makine == null)
+                return new List<ProgramTuru>();
+
+            var idListesi = makine.DesteklenenProgramIdListesi();
+            return _programRepo.IdlereGoreGetir(idListesi);
+        }
+
         public ProgramTuru IdIleGetir(int id)
         {
             return _programRepo.IdIleGetir(id);
@@ -28,7 +37,7 @@ namespace KYKcamasirhane.Services
         public string Ekle(ProgramTuru program)
         {
             if (string.IsNullOrWhiteSpace(program.Tur))
-                program.Tur = "Camasir";
+                program.Tur = "Yıkama";
 
             string hata = _validator.Dogrula(program);
             if (!string.IsNullOrEmpty(hata))
@@ -41,7 +50,7 @@ namespace KYKcamasirhane.Services
         public string Guncelle(ProgramTuru program)
         {
             if (string.IsNullOrWhiteSpace(program.Tur))
-                program.Tur = "Camasir";
+                program.Tur = "Yıkama";
 
             string hata = _validator.Dogrula(program);
             if (!string.IsNullOrEmpty(hata))

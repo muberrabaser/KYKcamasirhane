@@ -12,7 +12,7 @@ namespace KYKcamasirhane
 {
     public partial class Form1 : Form
     {
-        private const string TurCamasir = "Camasir";
+        private const string TurYikama = "Yıkama";
         private const string TurKurutma = "Kurutma";
 
         private readonly OgrenciService _ogrenciService = new OgrenciService();
@@ -20,12 +20,11 @@ namespace KYKcamasirhane
         private readonly ProgramService _programService = new ProgramService();
         private readonly RandevuService _randevuService = new RandevuService();
 
-        private int _seciliCamasirMakineId = 0;
-        private int _seciliKurutmaMakineId = 0;
-        private int _seciliCamasirProgramId = 0;
-        private int _seciliKurutmaProgramId = 0;
+        private int _seciliMakineId = 0;
+        private int _seciliProgramId = 0;
         private int _seciliOgrenciId = 0;
         private int _seciliRandevuId = 0;
+        private int _seciliGecmisId = 0;
 
         private List<Makine> _makinelerCache = new List<Makine>();
         private List<ProgramTuru> _programlarCache = new List<ProgramTuru>();
@@ -35,6 +34,57 @@ namespace KYKcamasirhane
         private int _saniyeSayaci = 0;
         private bool _veritabaniHatasiGosterildi = false;
         private bool _comboYukleniyor = false;
+        private bool _makineTurYukleniyor = false;
+        private bool _programFiltreYukleniyor = false;
+
+        private class ProgramCheckItem
+        {
+            public int Id { get; set; }
+            public string Ad { get; set; }
+            public int SureDakika { get; set; }
+
+            public override string ToString()
+            {
+                return $"{Id} - {Ad} ({SureDakika} dk)";
+            }
+        }
+
+        private class OgrenciListeGorunumu
+        {
+            public int Id { get; set; }
+            public string AdSoyad { get; set; }
+            public string OdaNo { get; set; }
+            public string Telefon { get; set; }
+            public string KalanHak { get; set; }
+        }
+
+        private class MakineListeGorunumu
+        {
+            public int Id { get; set; }
+            public string MakineAdi { get; set; }
+            public string Tur { get; set; }
+            public string Durum { get; set; }
+            public string ProgramIdleri { get; set; }
+        }
+
+        private class ProgramListeGorunumu
+        {
+            public int Id { get; set; }
+            public string ProgramAdi { get; set; }
+            public string Tur { get; set; }
+            public int SureDakika { get; set; }
+        }
+
+        private class IslemGecmisiGorunumu
+        {
+            public int Id { get; set; }
+            public string OgrenciAdSoyad { get; set; }
+            public string MakineAdi { get; set; }
+            public string ProgramAdi { get; set; }
+            public DateTime BaslangicSaati { get; set; }
+            public DateTime BitisSaati { get; set; }
+            public string Durum { get; set; }
+        }
 
         public Form1()
         {
@@ -46,12 +96,21 @@ namespace KYKcamasirhane
             lblSaat.Text = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
             KullanimSayfasiniGoster();
 
-            ButonDurumuAyarla(btnCamasirMakineEkle, btnCamasirMakineGuncelle, btnCamasirMakineSil, false);
-            ButonDurumuAyarla(btnKurutmaMakineEkle, btnKurutmaMakineGuncelle, btnKurutmaMakineSil, false);
-            ButonDurumuAyarla(btnCamasirProgramEkle, btnCamasirProgramGuncelle, btnCamasirProgramSil, false);
-            ButonDurumuAyarla(btnKurutmaProgramEkle, btnKurutmaProgramGuncelle, btnKurutmaProgramSil, false);
+            ButonDurumuAyarla(btnMakineEkle, btnMakineGuncelle, btnMakineSil, false);
+            ButonDurumuAyarla(btnProgramEkle, btnProgramGuncelle, btnProgramSil, false);
             ButonDurumuAyarla(btnOgrenciEkle, btnOgrenciGuncelle, btnOgrenciSil, false);
             ButonDurumuAyarla(btnRandevuEkle, btnRandevuGuncelle, btnRandevuSil, false);
+            btnGecmisSil.Enabled = false;
+
+            _makineTurYukleniyor = true;
+            cmbMakineFiltre.SelectedIndex = 0; // "Tümü"
+            cmbMakineTur.SelectedIndex = 0;    // "Yıkama"
+            _makineTurYukleniyor = false;
+
+            _programFiltreYukleniyor = true;
+            cmbProgramFiltre.SelectedIndex = 0; // "Tümü"
+            cmbProgramTur.SelectedIndex = 0;    // "Yıkama"
+            _programFiltreYukleniyor = false;
 
             dtpTarih.Value = DateTime.Today;
             dtpSaat.Value = DateTime.Now;
@@ -71,11 +130,11 @@ namespace KYKcamasirhane
         {
             var hatalar = new List<string>();
 
-            try { MakineleriListele(); }
-            catch (Exception ex) { hatalar.Add("Makineler: " + ex.Message); }
-
             try { ProgramlariListele(); }
             catch (Exception ex) { hatalar.Add("Programlar: " + ex.Message); }
+
+            try { MakineleriListele(); }
+            catch (Exception ex) { hatalar.Add("Makineler: " + ex.Message); }
 
             try { OgrencileriListele(); }
             catch (Exception ex) { hatalar.Add("Öğrenciler: " + ex.Message); }
@@ -83,8 +142,8 @@ namespace KYKcamasirhane
             try { RandevuComboBoxlariDoldur(); }
             catch (Exception ex) { hatalar.Add("Randevu listeleri: " + ex.Message); }
 
-            try { RandevulariListele(); }
-            catch (Exception ex) { hatalar.Add("Randevular: " + ex.Message); }
+            try { RandevulariVeGecmisiListele(); }
+            catch (Exception ex) { hatalar.Add("Randevular / Geçmiş: " + ex.Message); }
 
             try { MakineKartlariniYenidenOlustur(); }
             catch (Exception ex) { hatalar.Add("Makine kartları: " + ex.Message); }
@@ -154,7 +213,6 @@ namespace KYKcamasirhane
 
         private void btnNavAyarlar_Click(object sender, EventArgs e)
         {
-            // Kullanım ekranından her geçişte yeniden yetkili şifresi sor
             if (pnlAyarlar.Visible)
                 return;
 
@@ -165,23 +223,35 @@ namespace KYKcamasirhane
             }
 
             AyarlarSayfasiniGoster();
-            if (tabControl1.SelectedTab == tabPage3)
-            {
-                RandevuComboBoxlariDoldur(_seciliRandevuId > 0);
-            }
+            AktifAyarSekmesiniYenile();
         }
 
         private void tabControl1_SelectedIndexChanged(object sender, EventArgs e)
         {
+            AktifAyarSekmesiniYenile();
+        }
+
+        private void AktifAyarSekmesiniYenile()
+        {
             try
             {
-                if (tabControl1.SelectedTab == tabPage3)
+                if (tabControl1.SelectedTab == tabRandevular)
                 {
                     RandevuComboBoxlariDoldur(_seciliRandevuId > 0);
+                    RandevulariVeGecmisiListele();
+                }
+                else if (tabControl1.SelectedTab == tabIslemGecmisi)
+                {
+                    RandevulariVeGecmisiListele();
                 }
                 else if (tabControl1.SelectedTab == tabPage1)
                 {
                     OgrencileriListele();
+                }
+                else if (tabControl1.SelectedTab == tabMakineler)
+                {
+                    ProgramlariListele();
+                    MakineleriListele();
                 }
             }
             catch (Exception ex)
@@ -214,7 +284,7 @@ namespace KYKcamasirhane
             }
         }
 
-        // ==================== KULLANIM SAYFASI (ÇAMAŞIR & KURUTMA KARTLARI) ====================
+        // ==================== KULLANIM SAYFASI (YIKAMA & KURUTMA KARTLARI) ====================
         private void KullanimDurumunuYenile(bool hataGoster)
         {
             try
@@ -227,7 +297,8 @@ namespace KYKcamasirhane
                         m.Id != _makinelerCache[i].Id ||
                         m.MakineAdi != _makinelerCache[i].MakineAdi ||
                         m.Durum != _makinelerCache[i].Durum ||
-                        m.Tur != _makinelerCache[i].Tur).Any();
+                        m.Tur != _makinelerCache[i].Tur ||
+                        m.ProgramIdleri != _makinelerCache[i].ProgramIdleri).Any();
 
                 _makinelerCache = yeniMakineler;
                 _randevularCache = yeniRandevular;
@@ -255,19 +326,19 @@ namespace KYKcamasirhane
 
         private void MakineKartlariniYenidenOlustur()
         {
-            flpCamasirMakineler.SuspendLayout();
+            flpYikamaMakineler.SuspendLayout();
             flpKurutmaMakineler.SuspendLayout();
-            flpCamasirMakineler.Controls.Clear();
+            flpYikamaMakineler.Controls.Clear();
             flpKurutmaMakineler.Controls.Clear();
             _makineKartlari.Clear();
 
-            var camasirlar = _makinelerCache.Where(m => !string.Equals(m.Tur, TurKurutma, StringComparison.OrdinalIgnoreCase)).ToList();
+            var yikamalar = _makinelerCache.Where(m => !string.Equals(m.Tur, TurKurutma, StringComparison.OrdinalIgnoreCase)).ToList();
             var kurutmalar = _makinelerCache.Where(m => string.Equals(m.Tur, TurKurutma, StringComparison.OrdinalIgnoreCase)).ToList();
 
-            KartListesiEkle(flpCamasirMakineler, camasirlar, "Henüz kayıtlı çamaşır makinesi yok.");
+            KartListesiEkle(flpYikamaMakineler, yikamalar, "Henüz kayıtlı yıkama makinesi yok.");
             KartListesiEkle(flpKurutmaMakineler, kurutmalar, "Henüz kayıtlı kurutma makinesi yok.");
 
-            flpCamasirMakineler.ResumeLayout();
+            flpYikamaMakineler.ResumeLayout();
             flpKurutmaMakineler.ResumeLayout();
             MakineKartlariGorunumunuGuncelle();
         }
@@ -303,7 +374,7 @@ namespace KYKcamasirhane
         private void MakineKartlariGorunumunuGuncelle()
         {
             DateTime simdi = DateTime.Now;
-            int cBos = 0, cDolu = 0;
+            int yBos = 0, yDolu = 0;
             int kBos = 0, kDolu = 0;
 
             foreach (var kart in _makineKartlari)
@@ -340,7 +411,7 @@ namespace KYKcamasirhane
 
                 if (aktifRandevu != null)
                 {
-                    if (kurutmaMi) kDolu++; else cDolu++;
+                    if (kurutmaMi) kDolu++; else yDolu++;
                     int kalanDakika = Math.Max(1, (int)Math.Ceiling((aktifRandevu.BitisSaati - simdi).TotalMinutes));
 
                     kart.Guncelle(
@@ -349,11 +420,11 @@ namespace KYKcamasirhane
                         "Dolu - Çalışıyor",
                         aktifRandevu.OgrenciAdSoyad,
                         $"Bitiş: {aktifRandevu.BitisSaati:HH:mm}  •  Kalan: {kalanDakika} dk",
-                        "Randevu için tıkla (+5 dk)");
+                        "Randevu almak için tıklayın");
                 }
                 else if (beklemeRandevu != null)
                 {
-                    if (kurutmaMi) kDolu++; else cDolu++;
+                    if (kurutmaMi) kDolu++; else yDolu++;
                     DateTime musaitSaat = beklemeRandevu.BitisSaati.AddMinutes(MakineRepository.BoslukDakika);
                     int kalanDakika = Math.Max(1, (int)Math.Ceiling((musaitSaat - simdi).TotalMinutes));
 
@@ -363,11 +434,11 @@ namespace KYKcamasirhane
                         "Dolu - Çalışıyor",
                         beklemeRandevu.OgrenciAdSoyad,
                         $"Hazır: {musaitSaat:HH:mm}  •  Kalan: {kalanDakika} dk",
-                        "Randevu için tıkla (+5 dk)");
+                        "Randevu almak için tıklayın");
                 }
                 else
                 {
-                    if (kurutmaMi) kBos++; else cBos++;
+                    if (kurutmaMi) kBos++; else yBos++;
                     kart.Guncelle(
                         MakineKartDurumu.Bos,
                         baslik,
@@ -379,7 +450,7 @@ namespace KYKcamasirhane
             }
 
             lblOzetDurum.Text =
-                $"Çamaşır: {cBos} boş / {cDolu} dolu   |   Kurutma: {kBos} boş / {kDolu} dolu";
+                $"Yıkama: {yBos} boş / {yDolu} dolu   |   Kurutma: {kBos} boş / {kDolu} dolu";
         }
 
         private void MakineKarti_Click(object sender, EventArgs e)
@@ -401,16 +472,15 @@ namespace KYKcamasirhane
 
             try
             {
+                // Güncel ProgramIdleri bilgisini veritabanından al
+                var guncelMakine = _makineService.IdIleGetir(makine.Id) ?? makine;
+
                 DateTime simdi = DateTime.Now;
-                bool doluMu = _makineService.MakineDoluMu(makine.Id, simdi, simdi.AddMinutes(1));
-                DateTime planlananBaslangic = doluMu
-                    ? _makineService.SonrakiMusaitSaatiGetir(makine.Id, simdi)
-                    : simdi;
+                bool doluMu = _makineService.MakineDoluMu(guncelMakine.Id, simdi, simdi.AddMinutes(1));
 
                 using (var form = new MakineIslemForm(
-                    makine,
+                    guncelMakine,
                     doluMu,
-                    planlananBaslangic,
                     _ogrenciService,
                     _programService,
                     _randevuService))
@@ -419,7 +489,7 @@ namespace KYKcamasirhane
                     {
                         OgrencileriListele();
                         RandevuComboBoxlariDoldur();
-                        RandevulariListele();
+                        RandevulariVeGecmisiListele();
                         KullanimDurumunuYenile(true);
                     }
                 }
@@ -430,128 +500,143 @@ namespace KYKcamasirhane
             }
         }
 
-        // ==================== MAKİNELER (ORTAK LİSTELEME + ÇAMAŞIR / KURUTMA SEKMELERİ) ====================
+        // ==================== CHECKEDLISTBOX YARDIMCILARI ====================
+        private void ProgramCheckListesiDoldur(CheckedListBox clb, string tur)
+        {
+            clb.Items.Clear();
+            var programlar = _programlarCache
+                .Where(p => string.Equals(p.Tur, tur, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(p => p.Id);
+
+            foreach (var p in programlar)
+            {
+                clb.Items.Add(new ProgramCheckItem
+                {
+                    Id = p.Id,
+                    Ad = p.ProgramAdi,
+                    SureDakika = p.SureDakika
+                }, false);
+            }
+        }
+
+        private static string SeciliProgramIdleriAl(CheckedListBox clb)
+        {
+            var seciliIdler = new List<int>();
+            foreach (var item in clb.CheckedItems)
+            {
+                var p = item as ProgramCheckItem;
+                if (p != null)
+                    seciliIdler.Add(p.Id);
+            }
+            return Makine.ProgramIdleriNormalizeEt(seciliIdler);
+        }
+
+        private static void ProgramIdleriniIsaretle(CheckedListBox clb, string programIdleri)
+        {
+            var idSet = new HashSet<int>();
+            if (!string.IsNullOrWhiteSpace(programIdleri))
+            {
+                foreach (var parca in programIdleri.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    int id;
+                    if (int.TryParse(parca.Trim(), out id))
+                        idSet.Add(id);
+                }
+            }
+
+            for (int i = 0; i < clb.Items.Count; i++)
+            {
+                var p = clb.Items[i] as ProgramCheckItem;
+                clb.SetItemChecked(i, p != null && idSet.Contains(p.Id));
+            }
+        }
+
+        private static void CheckedListBoxTemizle(CheckedListBox clb)
+        {
+            for (int i = 0; i < clb.Items.Count; i++)
+            {
+                clb.SetItemChecked(i, false);
+            }
+        }
+
+        // ==================== MAKİNELER (TEK TABLO, GRUP FİLTRELİ) ====================
+        private void cmbMakineFiltre_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (_makineTurYukleniyor)
+                return;
+
+            MakineGridiGuncelle();
+        }
+
+        private void cmbMakineTur_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (_makineTurYukleniyor)
+                return;
+
+            string tur = cmbMakineTur.SelectedItem?.ToString() ?? TurYikama;
+            ProgramCheckListesiDoldur(clbMakineProgramlari, tur);
+        }
+
         private void MakineleriListele()
         {
             _makinelerCache = _makineService.TumunuGetir();
-
-            MakineGridDoldur(dgvCamasirMakineler,
-                _makinelerCache.Where(m => !string.Equals(m.Tur, TurKurutma, StringComparison.OrdinalIgnoreCase)).ToList());
-            _seciliCamasirMakineId = 0;
-            ButonDurumuAyarla(btnCamasirMakineEkle, btnCamasirMakineGuncelle, btnCamasirMakineSil, false);
-
-            MakineGridDoldur(dgvKurutmaMakineler,
-                _makinelerCache.Where(m => string.Equals(m.Tur, TurKurutma, StringComparison.OrdinalIgnoreCase)).ToList());
-            _seciliKurutmaMakineId = 0;
-            ButonDurumuAyarla(btnKurutmaMakineEkle, btnKurutmaMakineGuncelle, btnKurutmaMakineSil, false);
+            MakineGridiGuncelle();
         }
 
-        private static void MakineGridDoldur(DataGridView dgv, List<Makine> liste)
+        private void MakineGridiGuncelle()
         {
-            dgv.DataSource = null;
-            dgv.DataSource = liste;
+            string filtre = cmbMakineFiltre.SelectedItem?.ToString() ?? "Tümü";
+            IEnumerable<Makine> kaynak = _makinelerCache;
+            if (filtre == TurYikama || filtre == TurKurutma)
+                kaynak = _makinelerCache.Where(m => string.Equals(m.Tur, filtre, StringComparison.OrdinalIgnoreCase));
 
-            if (dgv.Columns["Id"] != null) dgv.Columns["Id"].HeaderText = "ID";
-            if (dgv.Columns["MakineAdi"] != null) dgv.Columns["MakineAdi"].HeaderText = "Makine Adı";
-            if (dgv.Columns["Durum"] != null) dgv.Columns["Durum"].HeaderText = "Durum";
-            if (dgv.Columns["Tur"] != null) dgv.Columns["Tur"].Visible = false;
-
-            dgv.ClearSelection();
-        }
-
-        // --- Çamaşır Makineleri ---
-        private void CamasirMakineTemizle()
-        {
-            txtCamasirMakineAdi.Clear();
-            cmbCamasirMakineDurum.SelectedIndex = -1;
-            dgvCamasirMakineler.ClearSelection();
-            _seciliCamasirMakineId = 0;
-            ButonDurumuAyarla(btnCamasirMakineEkle, btnCamasirMakineGuncelle, btnCamasirMakineSil, false);
-        }
-
-        private void btnCamasirMakineEkle_Click(object sender, EventArgs e)
-        {
-            MakineEkleIslem(txtCamasirMakineAdi.Text, cmbCamasirMakineDurum.SelectedItem?.ToString(), TurCamasir, CamasirMakineTemizle);
-        }
-
-        private void btnCamasirMakineGuncelle_Click(object sender, EventArgs e)
-        {
-            MakineGuncelleIslem(_seciliCamasirMakineId, txtCamasirMakineAdi.Text, cmbCamasirMakineDurum.SelectedItem?.ToString(), TurCamasir, CamasirMakineTemizle);
-        }
-
-        private void btnCamasirMakineSil_Click(object sender, EventArgs e)
-        {
-            MakineSilIslem(_seciliCamasirMakineId, CamasirMakineTemizle);
-        }
-
-        private void btnCamasirMakineTemizle_Click(object sender, EventArgs e)
-        {
-            CamasirMakineTemizle();
-        }
-
-        private void dgvCamasirMakineler_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex >= 0)
+            var gorunum = kaynak.Select(m => new MakineListeGorunumu
             {
-                DataGridViewRow satir = dgvCamasirMakineler.Rows[e.RowIndex];
-                _seciliCamasirMakineId = Convert.ToInt32(satir.Cells["Id"].Value);
-                txtCamasirMakineAdi.Text = satir.Cells["MakineAdi"].Value?.ToString() ?? "";
-                cmbCamasirMakineDurum.SelectedItem = satir.Cells["Durum"].Value?.ToString() ?? "";
-                ButonDurumuAyarla(btnCamasirMakineEkle, btnCamasirMakineGuncelle, btnCamasirMakineSil, true);
-            }
+                Id = m.Id,
+                MakineAdi = m.MakineAdi,
+                Tur = m.Tur,
+                Durum = m.Durum,
+                ProgramIdleri = m.ProgramIdleri
+            }).ToList();
+
+            dgvMakineler.DataSource = null;
+            dgvMakineler.DataSource = gorunum;
+
+            if (dgvMakineler.Columns["Id"] != null) dgvMakineler.Columns["Id"].HeaderText = "ID";
+            if (dgvMakineler.Columns["MakineAdi"] != null) dgvMakineler.Columns["MakineAdi"].HeaderText = "Makine Adı";
+            if (dgvMakineler.Columns["Tur"] != null) dgvMakineler.Columns["Tur"].HeaderText = "Grup / Tür";
+            if (dgvMakineler.Columns["Durum"] != null) dgvMakineler.Columns["Durum"].HeaderText = "Durum";
+            if (dgvMakineler.Columns["ProgramIdleri"] != null) dgvMakineler.Columns["ProgramIdleri"].HeaderText = "Desteklenen Program ID'leri";
+
+            dgvMakineler.ClearSelection();
+            _seciliMakineId = 0;
+            ButonDurumuAyarla(btnMakineEkle, btnMakineGuncelle, btnMakineSil, false);
         }
 
-        // --- Kurutma Makineleri ---
-        private void KurutmaMakineTemizle()
+        private void MakineAlanlariniTemizle()
         {
-            txtKurutmaMakineAdi.Clear();
-            cmbKurutmaMakineDurum.SelectedIndex = -1;
-            dgvKurutmaMakineler.ClearSelection();
-            _seciliKurutmaMakineId = 0;
-            ButonDurumuAyarla(btnKurutmaMakineEkle, btnKurutmaMakineGuncelle, btnKurutmaMakineSil, false);
+            txtMakineAdi.Clear();
+            cmbMakineDurum.SelectedIndex = -1;
+            _makineTurYukleniyor = true;
+            cmbMakineTur.SelectedItem = TurYikama;
+            _makineTurYukleniyor = false;
+            ProgramCheckListesiDoldur(clbMakineProgramlari, TurYikama);
+            CheckedListBoxTemizle(clbMakineProgramlari);
+            dgvMakineler.ClearSelection();
+            _seciliMakineId = 0;
+            ButonDurumuAyarla(btnMakineEkle, btnMakineGuncelle, btnMakineSil, false);
         }
 
-        private void btnKurutmaMakineEkle_Click(object sender, EventArgs e)
-        {
-            MakineEkleIslem(txtKurutmaMakineAdi.Text, cmbKurutmaMakineDurum.SelectedItem?.ToString(), TurKurutma, KurutmaMakineTemizle);
-        }
-
-        private void btnKurutmaMakineGuncelle_Click(object sender, EventArgs e)
-        {
-            MakineGuncelleIslem(_seciliKurutmaMakineId, txtKurutmaMakineAdi.Text, cmbKurutmaMakineDurum.SelectedItem?.ToString(), TurKurutma, KurutmaMakineTemizle);
-        }
-
-        private void btnKurutmaMakineSil_Click(object sender, EventArgs e)
-        {
-            MakineSilIslem(_seciliKurutmaMakineId, KurutmaMakineTemizle);
-        }
-
-        private void btnKurutmaMakineTemizle_Click(object sender, EventArgs e)
-        {
-            KurutmaMakineTemizle();
-        }
-
-        private void dgvKurutmaMakineler_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex >= 0)
-            {
-                DataGridViewRow satir = dgvKurutmaMakineler.Rows[e.RowIndex];
-                _seciliKurutmaMakineId = Convert.ToInt32(satir.Cells["Id"].Value);
-                txtKurutmaMakineAdi.Text = satir.Cells["MakineAdi"].Value?.ToString() ?? "";
-                cmbKurutmaMakineDurum.SelectedItem = satir.Cells["Durum"].Value?.ToString() ?? "";
-                ButonDurumuAyarla(btnKurutmaMakineEkle, btnKurutmaMakineGuncelle, btnKurutmaMakineSil, true);
-            }
-        }
-
-        private void MakineEkleIslem(string ad, string durum, string tur, Action temizle)
+        private void btnMakineEkle_Click(object sender, EventArgs e)
         {
             try
             {
                 var makine = new Makine
                 {
-                    MakineAdi = (ad ?? "").Trim(),
-                    Durum = durum ?? "",
-                    Tur = tur
+                    MakineAdi = txtMakineAdi.Text.Trim(),
+                    Tur = cmbMakineTur.SelectedItem?.ToString() ?? TurYikama,
+                    Durum = cmbMakineDurum.SelectedItem?.ToString() ?? "",
+                    ProgramIdleri = SeciliProgramIdleriAl(clbMakineProgramlari)
                 };
 
                 string hata = _makineService.Ekle(makine);
@@ -565,7 +650,7 @@ namespace KYKcamasirhane
                 MakineleriListele();
                 RandevuComboBoxlariDoldur();
                 MakineKartlariniYenidenOlustur();
-                temizle();
+                MakineAlanlariniTemizle();
             }
             catch (Exception ex)
             {
@@ -573,9 +658,9 @@ namespace KYKcamasirhane
             }
         }
 
-        private void MakineGuncelleIslem(int id, string ad, string durum, string tur, Action temizle)
+        private void btnMakineGuncelle_Click(object sender, EventArgs e)
         {
-            if (id == 0)
+            if (_seciliMakineId == 0)
             {
                 MessageBox.Show("Lütfen güncellemek için tablodan bir makine seçin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -585,10 +670,11 @@ namespace KYKcamasirhane
             {
                 var makine = new Makine
                 {
-                    Id = id,
-                    MakineAdi = (ad ?? "").Trim(),
-                    Durum = durum ?? "",
-                    Tur = tur
+                    Id = _seciliMakineId,
+                    MakineAdi = txtMakineAdi.Text.Trim(),
+                    Tur = cmbMakineTur.SelectedItem?.ToString() ?? TurYikama,
+                    Durum = cmbMakineDurum.SelectedItem?.ToString() ?? "",
+                    ProgramIdleri = SeciliProgramIdleriAl(clbMakineProgramlari)
                 };
 
                 string hata = _makineService.Guncelle(makine);
@@ -601,9 +687,9 @@ namespace KYKcamasirhane
                 MessageBox.Show("Makine bilgileri güncellendi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 MakineleriListele();
                 RandevuComboBoxlariDoldur();
-                RandevulariListele();
+                RandevulariVeGecmisiListele();
                 MakineKartlariniYenidenOlustur();
-                temizle();
+                MakineAlanlariniTemizle();
             }
             catch (Exception ex)
             {
@@ -611,9 +697,9 @@ namespace KYKcamasirhane
             }
         }
 
-        private void MakineSilIslem(int id, Action temizle)
+        private void btnMakineSil_Click(object sender, EventArgs e)
         {
-            if (id == 0)
+            if (_seciliMakineId == 0)
             {
                 MessageBox.Show("Lütfen silmek için tablodan bir makine seçin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -624,13 +710,13 @@ namespace KYKcamasirhane
             {
                 try
                 {
-                    _makineService.Sil(id);
+                    _makineService.Sil(_seciliMakineId);
                     MessageBox.Show("Makine silindi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     MakineleriListele();
                     RandevuComboBoxlariDoldur();
-                    RandevulariListele();
+                    RandevulariVeGecmisiListele();
                     MakineKartlariniYenidenOlustur();
-                    temizle();
+                    MakineAlanlariniTemizle();
                 }
                 catch (Exception ex)
                 {
@@ -639,130 +725,98 @@ namespace KYKcamasirhane
             }
         }
 
-        // ==================== PROGRAMLAR (ÇAMAŞIR / KURUTMA SEKMELERİ) ====================
+        private void btnMakineTemizle_Click(object sender, EventArgs e)
+        {
+            MakineAlanlariniTemizle();
+        }
+
+        private void dgvMakineler_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex >= 0)
+            {
+                DataGridViewRow satir = dgvMakineler.Rows[e.RowIndex];
+                _seciliMakineId = Convert.ToInt32(satir.Cells["Id"].Value);
+                txtMakineAdi.Text = satir.Cells["MakineAdi"].Value?.ToString() ?? "";
+                string tur = satir.Cells["Tur"].Value?.ToString() ?? TurYikama;
+                _makineTurYukleniyor = true;
+                cmbMakineTur.SelectedItem = tur;
+                _makineTurYukleniyor = false;
+
+                cmbMakineDurum.SelectedItem = satir.Cells["Durum"].Value?.ToString() ?? "";
+                ProgramCheckListesiDoldur(clbMakineProgramlari, tur);
+                ProgramIdleriniIsaretle(clbMakineProgramlari, satir.Cells["ProgramIdleri"].Value?.ToString());
+                ButonDurumuAyarla(btnMakineEkle, btnMakineGuncelle, btnMakineSil, true);
+            }
+        }
+
+        // ==================== PROGRAMLAR (TEK TABLO, GRUP FİLTRELİ) ====================
+        private void cmbProgramFiltre_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (_programFiltreYukleniyor)
+                return;
+
+            ProgramGridiGuncelle();
+        }
+
         private void ProgramlariListele()
         {
             _programlarCache = _programService.TumunuGetir();
+            ProgramGridiGuncelle();
 
-            ProgramGridDoldur(dgvCamasirProgramlar,
-                _programlarCache.Where(p => !string.Equals(p.Tur, TurKurutma, StringComparison.OrdinalIgnoreCase)).ToList());
-            _seciliCamasirProgramId = 0;
-            ButonDurumuAyarla(btnCamasirProgramEkle, btnCamasirProgramGuncelle, btnCamasirProgramSil, false);
-
-            ProgramGridDoldur(dgvKurutmaProgramlar,
-                _programlarCache.Where(p => string.Equals(p.Tur, TurKurutma, StringComparison.OrdinalIgnoreCase)).ToList());
-            _seciliKurutmaProgramId = 0;
-            ButonDurumuAyarla(btnKurutmaProgramEkle, btnKurutmaProgramGuncelle, btnKurutmaProgramSil, false);
+            // Makine sekmesindeki CheckedListBox listesini de güncel tut
+            string seciliProglar = SeciliProgramIdleriAl(clbMakineProgramlari);
+            string aktifTur = cmbMakineTur.SelectedItem?.ToString() ?? TurYikama;
+            ProgramCheckListesiDoldur(clbMakineProgramlari, aktifTur);
+            if (_seciliMakineId > 0) ProgramIdleriniIsaretle(clbMakineProgramlari, seciliProglar);
         }
 
-        private static void ProgramGridDoldur(DataGridView dgv, List<ProgramTuru> liste)
+        private void ProgramGridiGuncelle()
         {
-            dgv.DataSource = null;
-            dgv.DataSource = liste;
+            string filtre = cmbProgramFiltre.SelectedItem?.ToString() ?? "Tümü";
+            IEnumerable<ProgramTuru> kaynak = _programlarCache;
+            if (filtre == TurYikama || filtre == TurKurutma)
+                kaynak = _programlarCache.Where(p => string.Equals(p.Tur, filtre, StringComparison.OrdinalIgnoreCase));
 
-            if (dgv.Columns["Id"] != null) dgv.Columns["Id"].HeaderText = "ID";
-            if (dgv.Columns["ProgramAdi"] != null) dgv.Columns["ProgramAdi"].HeaderText = "Program Adı";
-            if (dgv.Columns["SureDakika"] != null) dgv.Columns["SureDakika"].HeaderText = "Süre (Dakika)";
-            if (dgv.Columns["Tur"] != null) dgv.Columns["Tur"].Visible = false;
-
-            dgv.ClearSelection();
-        }
-
-        // --- Çamaşır Programları ---
-        private void CamasirProgramTemizle()
-        {
-            txtCamasirProgramAdi.Clear();
-            nudCamasirProgramSure.Value = 60;
-            dgvCamasirProgramlar.ClearSelection();
-            _seciliCamasirProgramId = 0;
-            ButonDurumuAyarla(btnCamasirProgramEkle, btnCamasirProgramGuncelle, btnCamasirProgramSil, false);
-        }
-
-        private void btnCamasirProgramEkle_Click(object sender, EventArgs e)
-        {
-            ProgramEkleIslem(txtCamasirProgramAdi.Text, Convert.ToInt32(nudCamasirProgramSure.Value), TurCamasir, CamasirProgramTemizle);
-        }
-
-        private void btnCamasirProgramGuncelle_Click(object sender, EventArgs e)
-        {
-            ProgramGuncelleIslem(_seciliCamasirProgramId, txtCamasirProgramAdi.Text, Convert.ToInt32(nudCamasirProgramSure.Value), TurCamasir, CamasirProgramTemizle);
-        }
-
-        private void btnCamasirProgramSil_Click(object sender, EventArgs e)
-        {
-            ProgramSilIslem(_seciliCamasirProgramId, CamasirProgramTemizle);
-        }
-
-        private void btnCamasirProgramTemizle_Click(object sender, EventArgs e)
-        {
-            CamasirProgramTemizle();
-        }
-
-        private void dgvCamasirProgramlar_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex >= 0)
+            var gorunum = kaynak.Select(p => new ProgramListeGorunumu
             {
-                DataGridViewRow satir = dgvCamasirProgramlar.Rows[e.RowIndex];
-                _seciliCamasirProgramId = Convert.ToInt32(satir.Cells["Id"].Value);
-                txtCamasirProgramAdi.Text = satir.Cells["ProgramAdi"].Value?.ToString() ?? "";
-                int sure = Convert.ToInt32(satir.Cells["SureDakika"].Value);
-                nudCamasirProgramSure.Value = Math.Max(nudCamasirProgramSure.Minimum, Math.Min(nudCamasirProgramSure.Maximum, sure));
-                ButonDurumuAyarla(btnCamasirProgramEkle, btnCamasirProgramGuncelle, btnCamasirProgramSil, true);
-            }
+                Id = p.Id,
+                ProgramAdi = p.ProgramAdi,
+                Tur = p.Tur,
+                SureDakika = p.SureDakika
+            }).ToList();
+
+            dgvProgramlar.DataSource = null;
+            dgvProgramlar.DataSource = gorunum;
+
+            if (dgvProgramlar.Columns["Id"] != null) dgvProgramlar.Columns["Id"].HeaderText = "ID";
+            if (dgvProgramlar.Columns["ProgramAdi"] != null) dgvProgramlar.Columns["ProgramAdi"].HeaderText = "Program Adı";
+            if (dgvProgramlar.Columns["Tur"] != null) dgvProgramlar.Columns["Tur"].HeaderText = "Grup / Tür";
+            if (dgvProgramlar.Columns["SureDakika"] != null) dgvProgramlar.Columns["SureDakika"].HeaderText = "Süre (dk)";
+
+            dgvProgramlar.ClearSelection();
+            _seciliProgramId = 0;
+            ButonDurumuAyarla(btnProgramEkle, btnProgramGuncelle, btnProgramSil, false);
         }
 
-        // --- Kurutma Programları ---
-        private void KurutmaProgramTemizle()
+        private void ProgramAlanlariniTemizle()
         {
-            txtKurutmaProgramAdi.Clear();
-            nudKurutmaProgramSure.Value = 60;
-            dgvKurutmaProgramlar.ClearSelection();
-            _seciliKurutmaProgramId = 0;
-            ButonDurumuAyarla(btnKurutmaProgramEkle, btnKurutmaProgramGuncelle, btnKurutmaProgramSil, false);
+            txtProgramAdi.Clear();
+            cmbProgramTur.SelectedItem = TurYikama;
+            nudProgramSure.Value = 60;
+            dgvProgramlar.ClearSelection();
+            _seciliProgramId = 0;
+            ButonDurumuAyarla(btnProgramEkle, btnProgramGuncelle, btnProgramSil, false);
         }
 
-        private void btnKurutmaProgramEkle_Click(object sender, EventArgs e)
-        {
-            ProgramEkleIslem(txtKurutmaProgramAdi.Text, Convert.ToInt32(nudKurutmaProgramSure.Value), TurKurutma, KurutmaProgramTemizle);
-        }
-
-        private void btnKurutmaProgramGuncelle_Click(object sender, EventArgs e)
-        {
-            ProgramGuncelleIslem(_seciliKurutmaProgramId, txtKurutmaProgramAdi.Text, Convert.ToInt32(nudKurutmaProgramSure.Value), TurKurutma, KurutmaProgramTemizle);
-        }
-
-        private void btnKurutmaProgramSil_Click(object sender, EventArgs e)
-        {
-            ProgramSilIslem(_seciliKurutmaProgramId, KurutmaProgramTemizle);
-        }
-
-        private void btnKurutmaProgramTemizle_Click(object sender, EventArgs e)
-        {
-            KurutmaProgramTemizle();
-        }
-
-        private void dgvKurutmaProgramlar_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex >= 0)
-            {
-                DataGridViewRow satir = dgvKurutmaProgramlar.Rows[e.RowIndex];
-                _seciliKurutmaProgramId = Convert.ToInt32(satir.Cells["Id"].Value);
-                txtKurutmaProgramAdi.Text = satir.Cells["ProgramAdi"].Value?.ToString() ?? "";
-                int sure = Convert.ToInt32(satir.Cells["SureDakika"].Value);
-                nudKurutmaProgramSure.Value = Math.Max(nudKurutmaProgramSure.Minimum, Math.Min(nudKurutmaProgramSure.Maximum, sure));
-                ButonDurumuAyarla(btnKurutmaProgramEkle, btnKurutmaProgramGuncelle, btnKurutmaProgramSil, true);
-            }
-        }
-
-        private void ProgramEkleIslem(string ad, int sure, string tur, Action temizle)
+        private void btnProgramEkle_Click(object sender, EventArgs e)
         {
             try
             {
                 var program = new ProgramTuru
                 {
-                    ProgramAdi = (ad ?? "").Trim(),
-                    SureDakika = sure,
-                    Tur = tur
+                    ProgramAdi = txtProgramAdi.Text.Trim(),
+                    Tur = cmbProgramTur.SelectedItem?.ToString() ?? TurYikama,
+                    SureDakika = Convert.ToInt32(nudProgramSure.Value)
                 };
 
                 string hata = _programService.Ekle(program);
@@ -775,7 +829,7 @@ namespace KYKcamasirhane
                 MessageBox.Show("Program başarıyla eklendi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 ProgramlariListele();
                 RandevuComboBoxlariDoldur();
-                temizle();
+                ProgramAlanlariniTemizle();
             }
             catch (Exception ex)
             {
@@ -783,9 +837,9 @@ namespace KYKcamasirhane
             }
         }
 
-        private void ProgramGuncelleIslem(int id, string ad, int sure, string tur, Action temizle)
+        private void btnProgramGuncelle_Click(object sender, EventArgs e)
         {
-            if (id == 0)
+            if (_seciliProgramId == 0)
             {
                 MessageBox.Show("Lütfen güncellemek için tablodan bir program seçin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -795,10 +849,10 @@ namespace KYKcamasirhane
             {
                 var program = new ProgramTuru
                 {
-                    Id = id,
-                    ProgramAdi = (ad ?? "").Trim(),
-                    SureDakika = sure,
-                    Tur = tur
+                    Id = _seciliProgramId,
+                    ProgramAdi = txtProgramAdi.Text.Trim(),
+                    Tur = cmbProgramTur.SelectedItem?.ToString() ?? TurYikama,
+                    SureDakika = Convert.ToInt32(nudProgramSure.Value)
                 };
 
                 string hata = _programService.Guncelle(program);
@@ -811,8 +865,8 @@ namespace KYKcamasirhane
                 MessageBox.Show("Program bilgileri güncellendi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 ProgramlariListele();
                 RandevuComboBoxlariDoldur();
-                RandevulariListele();
-                temizle();
+                RandevulariVeGecmisiListele();
+                ProgramAlanlariniTemizle();
             }
             catch (Exception ex)
             {
@@ -820,9 +874,9 @@ namespace KYKcamasirhane
             }
         }
 
-        private void ProgramSilIslem(int id, Action temizle)
+        private void btnProgramSil_Click(object sender, EventArgs e)
         {
-            if (id == 0)
+            if (_seciliProgramId == 0)
             {
                 MessageBox.Show("Lütfen silmek için tablodan bir program seçin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -833,12 +887,12 @@ namespace KYKcamasirhane
             {
                 try
                 {
-                    _programService.Sil(id);
+                    _programService.Sil(_seciliProgramId);
                     MessageBox.Show("Program silindi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     ProgramlariListele();
                     RandevuComboBoxlariDoldur();
-                    RandevulariListele();
-                    temizle();
+                    RandevulariVeGecmisiListele();
+                    ProgramAlanlariniTemizle();
                 }
                 catch (Exception ex)
                 {
@@ -847,16 +901,26 @@ namespace KYKcamasirhane
             }
         }
 
-        // ==================== ÖĞRENCİLER ====================
-        private class OgrenciListeGorunumu
+        private void btnProgramTemizle_Click(object sender, EventArgs e)
         {
-            public int Id { get; set; }
-            public string AdSoyad { get; set; }
-            public string OdaNo { get; set; }
-            public string Telefon { get; set; }
-            public string KalanHak { get; set; }
+            ProgramAlanlariniTemizle();
         }
 
+        private void dgvProgramlar_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex >= 0)
+            {
+                DataGridViewRow satir = dgvProgramlar.Rows[e.RowIndex];
+                _seciliProgramId = Convert.ToInt32(satir.Cells["Id"].Value);
+                txtProgramAdi.Text = satir.Cells["ProgramAdi"].Value?.ToString() ?? "";
+                cmbProgramTur.SelectedItem = satir.Cells["Tur"].Value?.ToString() ?? TurYikama;
+                int sure = Convert.ToInt32(satir.Cells["SureDakika"].Value);
+                nudProgramSure.Value = Math.Max(nudProgramSure.Minimum, Math.Min(nudProgramSure.Maximum, sure));
+                ButonDurumuAyarla(btnProgramEkle, btnProgramGuncelle, btnProgramSil, true);
+            }
+        }
+
+        // ==================== ÖĞRENCİLER ====================
         private void OgrencileriListele()
         {
             DateTime simdi = DateTime.Now;
@@ -983,7 +1047,7 @@ namespace KYKcamasirhane
                 MessageBox.Show("Öğrenci bilgileri güncellendi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 OgrencileriListele();
                 RandevuComboBoxlariDoldur();
-                RandevulariListele();
+                RandevulariVeGecmisiListele();
                 KullanimDurumunuYenile(false);
                 OgrenciAlanlariniTemizle();
             }
@@ -1010,7 +1074,7 @@ namespace KYKcamasirhane
                     MessageBox.Show("Öğrenci silindi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     OgrencileriListele();
                     RandevuComboBoxlariDoldur();
-                    RandevulariListele();
+                    RandevulariVeGecmisiListele();
                     KullanimDurumunuYenile(false);
                     OgrenciAlanlariniTemizle();
                 }
@@ -1039,16 +1103,25 @@ namespace KYKcamasirhane
             }
         }
 
-        // ==================== RANDEVULAR ====================
+        // ==================== RANDEVULAR (AKTİF / GELECEK) & İŞLEM GEÇMİŞİ ====================
+        private void cmbRandevuOgrenci_Format(object sender, ListControlConvertEventArgs e)
+        {
+            var ogrenci = e.ListItem as Ogrenci;
+            if (ogrenci == null)
+                return;
+
+            string oda = (ogrenci.OdaNo ?? "").Trim();
+            e.Value = (!string.IsNullOrEmpty(oda) && oda != "-")
+                ? $"{ogrenci.AdSoyad} (Oda {oda})"
+                : ogrenci.AdSoyad;
+        }
+
         private void cmbRandevuMakine_Format(object sender, ListControlConvertEventArgs e)
         {
             var makine = e.ListItem as Makine;
             if (makine != null)
             {
-                string turEtiket = string.Equals(makine.Tur, TurKurutma, StringComparison.OrdinalIgnoreCase)
-                    ? "Kurutma"
-                    : "Çamaşır";
-                e.Value = $"{MakineGorunenAd(makine.MakineAdi)} ({turEtiket} - {makine.Durum})";
+                e.Value = $"{MakineGorunenAd(makine.MakineAdi)} ({makine.Tur} - {makine.Durum})";
             }
         }
 
@@ -1063,9 +1136,17 @@ namespace KYKcamasirhane
         private void RandevuProgramlariniFiltrele(int? seciliProgramId)
         {
             var seciliMakine = cmbRandevuMakine.SelectedItem as Makine;
-            var liste = seciliMakine == null
-                ? _programlarCache
-                : _programlarCache.Where(p => string.Equals(p.Tur, seciliMakine.Tur, StringComparison.OrdinalIgnoreCase)).ToList();
+            List<ProgramTuru> liste;
+            if (seciliMakine == null)
+            {
+                liste = new List<ProgramTuru>();
+            }
+            else
+            {
+                // Yalnızca seçilen makinenin ProgramIdleri alanında kayıtlı programları listele
+                var desteklenenler = seciliMakine.DesteklenenProgramIdListesi();
+                liste = _programlarCache.Where(p => desteklenenler.Contains(p.Id)).OrderBy(p => p.Id).ToList();
+            }
 
             bool eskiBayrak = _comboYukleniyor;
             _comboYukleniyor = true;
@@ -1134,16 +1215,23 @@ namespace KYKcamasirhane
             RandevuBitisOnizlemeyiGuncelle();
         }
 
-        private void RandevulariListele()
+        private void RandevulariVeGecmisiListele()
         {
+            DateTime simdi = DateTime.Now;
             _randevularCache = _randevuService.TumunuGetir();
+
+            // Aktif / Gelecek tarihli randevular (Randevular sekmesi)
+            var aktifVeGelecek = _randevularCache
+                .Where(r => r.BitisSaati >= simdi)
+                .OrderBy(r => r.BaslangicSaati)
+                .ToList();
+
             dgvRandevular.DataSource = null;
-            dgvRandevular.DataSource = _randevularCache;
+            dgvRandevular.DataSource = aktifVeGelecek;
 
             if (dgvRandevular.Columns["OgrenciId"] != null) dgvRandevular.Columns["OgrenciId"].Visible = false;
             if (dgvRandevular.Columns["MakineId"] != null) dgvRandevular.Columns["MakineId"].Visible = false;
             if (dgvRandevular.Columns["ProgramId"] != null) dgvRandevular.Columns["ProgramId"].Visible = false;
-
             if (dgvRandevular.Columns["Id"] != null) dgvRandevular.Columns["Id"].HeaderText = "ID";
             if (dgvRandevular.Columns["OgrenciAdSoyad"] != null) dgvRandevular.Columns["OgrenciAdSoyad"].HeaderText = "Öğrenci";
             if (dgvRandevular.Columns["MakineAdi"] != null) dgvRandevular.Columns["MakineAdi"].HeaderText = "Makine";
@@ -1162,6 +1250,46 @@ namespace KYKcamasirhane
             dgvRandevular.ClearSelection();
             _seciliRandevuId = 0;
             ButonDurumuAyarla(btnRandevuEkle, btnRandevuGuncelle, btnRandevuSil, false);
+
+            // Tüm işlem geçmişi (İşlem Geçmişi sekmesi)
+            var gecmis = _randevularCache
+                .OrderByDescending(r => r.BaslangicSaati)
+                .Select(r => new IslemGecmisiGorunumu
+                {
+                    Id = r.Id,
+                    OgrenciAdSoyad = r.OgrenciAdSoyad,
+                    MakineAdi = r.MakineAdi,
+                    ProgramAdi = r.ProgramAdi,
+                    BaslangicSaati = r.BaslangicSaati,
+                    BitisSaati = r.BitisSaati,
+                    Durum = r.BitisSaati < simdi
+                        ? "Tamamlandı"
+                        : (r.BaslangicSaati <= simdi ? "Devam Ediyor" : "Bekliyor")
+                }).ToList();
+
+            dgvIslemGecmisi.DataSource = null;
+            dgvIslemGecmisi.DataSource = gecmis;
+
+            if (dgvIslemGecmisi.Columns["Id"] != null) dgvIslemGecmisi.Columns["Id"].HeaderText = "ID";
+            if (dgvIslemGecmisi.Columns["OgrenciAdSoyad"] != null) dgvIslemGecmisi.Columns["OgrenciAdSoyad"].HeaderText = "Öğrenci";
+            if (dgvIslemGecmisi.Columns["MakineAdi"] != null) dgvIslemGecmisi.Columns["MakineAdi"].HeaderText = "Makine";
+            if (dgvIslemGecmisi.Columns["ProgramAdi"] != null) dgvIslemGecmisi.Columns["ProgramAdi"].HeaderText = "Program";
+            if (dgvIslemGecmisi.Columns["BaslangicSaati"] != null)
+            {
+                dgvIslemGecmisi.Columns["BaslangicSaati"].HeaderText = "Başlangıç";
+                dgvIslemGecmisi.Columns["BaslangicSaati"].DefaultCellStyle.Format = "dd.MM.yyyy HH:mm";
+            }
+            if (dgvIslemGecmisi.Columns["BitisSaati"] != null)
+            {
+                dgvIslemGecmisi.Columns["BitisSaati"].HeaderText = "Bitiş";
+                dgvIslemGecmisi.Columns["BitisSaati"].DefaultCellStyle.Format = "dd.MM.yyyy HH:mm";
+            }
+            if (dgvIslemGecmisi.Columns["Durum"] != null) dgvIslemGecmisi.Columns["Durum"].HeaderText = "Durum";
+
+            dgvIslemGecmisi.ClearSelection();
+            _seciliGecmisId = 0;
+            btnGecmisSil.Enabled = false;
+            lblGecmisOzet.Text = $"Toplam İşlem Kaydı: {gecmis.Count}   (Aktif / Bekleyen: {aktifVeGelecek.Count})";
         }
 
         private void RandevuAlanlariniTemizle()
@@ -1198,7 +1326,9 @@ namespace KYKcamasirhane
             var program = cmbRandevuProgram.SelectedItem as ProgramTuru;
             if (program == null)
             {
-                lblRandevuBitisOnizleme.Text = "Tahmini Bitiş: Program seçin";
+                lblRandevuBitisOnizleme.Text = cmbRandevuMakine.SelectedItem == null
+                    ? "Tahmini Bitiş: Makine ve program seçin"
+                    : "Tahmini Bitiş: Program seçin";
                 return;
             }
 
@@ -1238,7 +1368,7 @@ namespace KYKcamasirhane
                 }
 
                 MessageBox.Show("Randevu başarıyla oluşturuldu.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                RandevulariListele();
+                RandevulariVeGecmisiListele();
                 OgrencileriListele();
                 MakineKartlariGorunumunuGuncelle();
                 RandevuAlanlariniTemizle();
@@ -1285,7 +1415,7 @@ namespace KYKcamasirhane
                 }
 
                 MessageBox.Show("Randevu başarıyla güncellendi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                RandevulariListele();
+                RandevulariVeGecmisiListele();
                 OgrencileriListele();
                 MakineKartlariGorunumunuGuncelle();
                 RandevuAlanlariniTemizle();
@@ -1311,7 +1441,7 @@ namespace KYKcamasirhane
                 {
                     _randevuService.Sil(_seciliRandevuId);
                     MessageBox.Show("Randevu iptal edildi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    RandevulariListele();
+                    RandevulariVeGecmisiListele();
                     OgrencileriListele();
                     MakineKartlariGorunumunuGuncelle();
                     RandevuAlanlariniTemizle();
@@ -1362,6 +1492,51 @@ namespace KYKcamasirhane
 
                 RandevuBitisOnizlemeyiGuncelle();
                 ButonDurumuAyarla(btnRandevuEkle, btnRandevuGuncelle, btnRandevuSil, true);
+            }
+        }
+
+        // ==================== İŞLEM GEÇMİŞİ ====================
+        private void dgvIslemGecmisi_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex >= 0)
+            {
+                _seciliGecmisId = Convert.ToInt32(dgvIslemGecmisi.Rows[e.RowIndex].Cells["Id"].Value);
+                btnGecmisSil.Enabled = true;
+            }
+        }
+
+        private void btnGecmisYenile_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                RandevulariVeGecmisiListele();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("İşlem geçmişi yenilenemedi: " + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void btnGecmisSil_Click(object sender, EventArgs e)
+        {
+            if (_seciliGecmisId == 0)
+                return;
+
+            var onay = MessageBox.Show("Seçili işlem kaydını silmek istediğinize emin misiniz?", "Silme Onayı", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (onay == DialogResult.Yes)
+            {
+                try
+                {
+                    _randevuService.Sil(_seciliGecmisId);
+                    MessageBox.Show("İşlem kaydı silindi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    RandevulariVeGecmisiListele();
+                    OgrencileriListele();
+                    MakineKartlariGorunumunuGuncelle();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("İşlem kaydı silinirken hata oluştu: " + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             }
         }
     }

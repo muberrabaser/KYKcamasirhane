@@ -3,6 +3,7 @@ using KYKcamasirhane.Properties;
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace KYKcamasirhane.Repositories
 {
@@ -39,7 +40,39 @@ namespace KYKcamasirhane.Repositories
                 string sorgu = "SELECT Id, ProgramAdi, SureDakika, Tur FROM programlar WHERE Tur = @tur ORDER BY Id ASC";
                 using (var komut = new MySqlCommand(sorgu, baglanti))
                 {
-                    komut.Parameters.AddWithValue("@tur", string.IsNullOrWhiteSpace(tur) ? "Camasir" : tur);
+                    komut.Parameters.AddWithValue("@tur", string.IsNullOrWhiteSpace(tur) ? "Yıkama" : tur);
+                    using (var okuyucu = komut.ExecuteReader())
+                    {
+                        while (okuyucu.Read())
+                        {
+                            programlar.Add(SatirdanOku(okuyucu));
+                        }
+                    }
+                }
+            }
+
+            return programlar;
+        }
+
+        public List<ProgramTuru> IdlereGoreGetir(IEnumerable<int> programIdleri)
+        {
+            var idListesi = programIdleri?.Where(id => id > 0).Distinct().ToList() ?? new List<int>();
+            var programlar = new List<ProgramTuru>();
+            if (idListesi.Count == 0)
+                return programlar;
+
+            var paramAdlari = idListesi.Select((_, i) => "@p" + i).ToList();
+            string sorgu = $"SELECT Id, ProgramAdi, SureDakika, Tur FROM programlar WHERE Id IN ({string.Join(",", paramAdlari)}) ORDER BY Id ASC";
+
+            using (var baglanti = DbBaglanti.BaglantiGetir())
+            {
+                baglanti.Open();
+                using (var komut = new MySqlCommand(sorgu, baglanti))
+                {
+                    for (int i = 0; i < idListesi.Count; i++)
+                    {
+                        komut.Parameters.AddWithValue(paramAdlari[i], idListesi[i]);
+                    }
                     using (var okuyucu = komut.ExecuteReader())
                     {
                         while (okuyucu.Read())
@@ -85,7 +118,7 @@ namespace KYKcamasirhane.Repositories
                 {
                     komut.Parameters.AddWithValue("@ad", program.ProgramAdi);
                     komut.Parameters.AddWithValue("@sure", program.SureDakika);
-                    komut.Parameters.AddWithValue("@tur", string.IsNullOrWhiteSpace(program.Tur) ? "Camasir" : program.Tur);
+                    komut.Parameters.AddWithValue("@tur", string.IsNullOrWhiteSpace(program.Tur) ? "Yıkama" : program.Tur);
                     komut.ExecuteNonQuery();
                 }
             }
@@ -101,7 +134,7 @@ namespace KYKcamasirhane.Repositories
                 {
                     komut.Parameters.AddWithValue("@ad", program.ProgramAdi);
                     komut.Parameters.AddWithValue("@sure", program.SureDakika);
-                    komut.Parameters.AddWithValue("@tur", string.IsNullOrWhiteSpace(program.Tur) ? "Camasir" : program.Tur);
+                    komut.Parameters.AddWithValue("@tur", string.IsNullOrWhiteSpace(program.Tur) ? "Yıkama" : program.Tur);
                     komut.Parameters.AddWithValue("@id", program.Id);
                     komut.ExecuteNonQuery();
                 }
@@ -132,7 +165,7 @@ namespace KYKcamasirhane.Repositories
                     ? 0
                     : Convert.ToInt32(okuyucu["SureDakika"]),
                 Tur = okuyucu["Tur"] == DBNull.Value || string.IsNullOrWhiteSpace(okuyucu["Tur"].ToString())
-                    ? "Camasir"
+                    ? "Yıkama"
                     : okuyucu["Tur"].ToString()
             };
         }
